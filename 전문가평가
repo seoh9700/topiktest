@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>TOPIK II 통합 학습 시스템</title>
+    <style>
+        body { font-family: "Batang", "바탕", serif; background: #4a4a4a; margin: 0; padding: 0; color: #000; }
+        .nav-tabs { background: #333; display: flex; justify-content: center; padding: 10px 0; position: sticky; top: 0; z-index: 1500; }
+        .nav-tabs button { background: none; border: 1px solid #fff; color: #fff; padding: 10px 25px; margin: 0 5px; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.3s; }
+        .nav-tabs button.active { background: #fff; color: #333; }
+        .paper-page { background: #fff; width: 210mm; min-height: 297mm; margin: 20px auto; padding: 15mm 20mm; box-shadow: 0 0 25px rgba(0,0,0,0.4); box-sizing: border-box; position: relative; }
+        .exam-header { background: #e0e0e0; border: 1.5px solid #000; padding: 8px 15px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; font-weight: bold; }
+        .question-item { margin-bottom: 35px; font-size: 15px; border-bottom: 1px solid #f0f0f0; padding-bottom: 20px; }
+        .lecture-box { border: 1px solid #000; padding: 15px; margin-bottom: 10px; background: #fff; }
+        .lecture-img { display: block; max-width: 100%; height: auto; margin: 0 auto 10px; border: 1px solid #eee; }
+        .options-list { display: flex; flex-direction: column; gap: 8px; }
+        .opt-item { cursor: pointer; padding: 8px; border-radius: 4px; border: 1px solid transparent; }
+        .opt-item.selected { background: #000 !important; color: #fff !important; }
+        .writing-input { width: 100%; height: 120px; margin-top: 10px; padding: 12px; border: 1px solid #000; font-family: inherit; resize: none; box-sizing: border-box; }
+        
+        /* 결과 피드백 박스 */
+        .feedback-box { display: none; margin-top: 15px; padding: 15px; border: 1px dashed #bbb; border-radius: 5px; background: #fdfdfd; line-height: 1.6; }
+        .comment-text { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; color: #444; font-size: 14px; }
+
+        /* 로그인 UI */
+        #login-screen { position: fixed; inset: 0; background: #4a4a4a; display: flex; justify-content: center; align-items: center; z-index: 3000; }
+        .login-box { background: #fff; padding: 40px; border-radius: 8px; text-align: center; width: 320px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .login-box input { display: block; width: 100%; padding: 12px; margin: 15px 0; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; }
+        
+        /* 업로드 UI */
+        #upload-zone { position: fixed; inset: 0; background: #fff; display: none; flex-direction: column; align-items: center; z-index: 2000; overflow-y: auto; padding: 50px; }
+        .upload-section { border: 1px solid #ddd; padding: 20px; width: 550px; margin-bottom: 20px; border-radius: 8px; background: #f9f9f9; }
+        
+        .admin-only { display: none; }
+        .floating-btn { position: fixed; bottom: 30px; right: 30px; background: #000; color: #fff; padding: 15px 30px; border-radius: 50px; cursor: pointer; z-index: 1000; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .logout-btn { position: fixed; top: 10px; right: 10px; z-index: 1600; padding: 6px 15px; background: #ff4444; color: #fff; border: none; cursor: pointer; border-radius: 4px; font-weight: bold; }
+        .file-label { display: block; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen">
+    <div class="login-box">
+        <h2 style="margin-top:0;">TOPIK II Login</h2>
+        <input type="password" id="pwIn" placeholder="비밀번호" onkeypress="if(event.keyCode==13) login()">
+        <button onclick="login()" style="width:100%; padding:12px; background:#000; color:#fff; border:none; cursor:pointer; font-weight:bold; border-radius:4px;">접속하기</button>
+        <div style="margin-top:20px; font-size:11px; color:#888;">관리자: admin / 일반: user</div>
+    </div>
+</div>
+
+<nav class="nav-tabs">
+    <button onclick="switchCategory('reading')" id="btn-reading">읽기 (Reading)</button>
+    <button onclick="switchCategory('listening')" id="btn-listening">듣기 (Listening)</button>
+    <button onclick="switchCategory('writing')" id="btn-writing">쓰기 (Writing)</button>
+</nav>
+
+<button class="logout-btn" onclick="location.reload()">로그아웃</button>
+<button class="admin-only" id="adminPanelBtn" style="position:fixed; top:10px; left:10px; z-index:1600; padding:6px 15px; background:#4CAF50; color:white; border:none; border-radius:4px; cursor:pointer;" onclick="showUpload()">파일 관리</button>
+
+<div id="upload-zone">
+    <h2>[관리자] 데이터 업로드</h2>
+    <div class="upload-section">
+        <label><strong>1. 영역 선택</strong></label>
+        <select id="targetCategory" style="padding:10px; width:100%; margin-top:10px;">
+            <option value="reading">읽기 (Reading)</option>
+            <option value="listening">듣기 (Listening)</option>
+            <option value="writing">쓰기 (Writing)</option>
+        </select>
+    </div>
+    <div class="upload-section">
+        <label><strong>2. 파일 선택 (다중 가능)</strong></label>
+        <p class="file-label">📄 JSON 데이터</p>
+        <input type="file" id="jsonIn" accept=".json" multiple>
+        <p class="file-label">🖼️ 이미지</p>
+        <input type="file" id="imgIn" accept="image/*" multiple>
+        <p class="file-label">🎵 음원</p>
+        <input type="file" id="audioIn" accept="audio/*" multiple>
+    </div>
+    <button onclick="saveData()" style="padding:15px 40px; background:#000; color:#fff; cursor:pointer; font-weight:bold; border:none; border-radius:4px;">저장 및 적용</button>
+    <button onclick="document.getElementById('upload-zone').style.display='none'" style="padding:15px 40px; background:#ccc; border:none; border-radius:4px;">닫기</button>
+</div>
+
+<div id="paper-container"></div>
+<div class="floating-btn" id="gradeBtn" style="display:none;" onclick="gradeAll()">제출 및 채점</div>
+
+<script>
+    // 전역 변수 초기화
+    const STORAGE_KEY = 'TOPIK_FINAL_V1';
+    let currentCategory = 'reading';
+    let userRole = 'user'; 
+    let allData = { reading: [], listening: [], writing: [] };
+    let mediaUrls = { images: {}, audios: {} };
+    let userAnswers = {};
+
+    // 1. 로그인 함수
+    function login() {
+        const pwInput = document.getElementById('pwIn');
+        const pw = pwInput.value.trim();
+
+        if (pw === 'admin') {
+            userRole = 'admin';
+        } else if (pw === 'user') {
+            userRole = 'user';
+        } else {
+            alert("비밀번호가 일치하지 않습니다.");
+            pwInput.value = "";
+            return;
+        }
+
+        // 로그인 성공 시 화면 처리
+        document.getElementById('login-screen').style.display = 'none';
+        if (userRole === 'admin') {
+            document.getElementById('adminPanelBtn').style.display = 'block';
+        }
+
+        // 로컬스토리지에서 데이터 불러오기
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            allData = JSON.parse(saved);
+        }
+        
+        switchCategory('reading');
+    }
+
+    function switchCategory(cat) {
+        currentCategory = cat;
+        document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+        document.getElementById(`btn-${cat}`).classList.add('active');
+        renderContent();
+    }
+
+    function showUpload() { document.getElementById('upload-zone').style.display = 'flex'; }
+
+    // 2. 데이터 저장 (다중 파일 및 미디어 분리 지원)
+    async function saveData() {
+        const cat = document.getElementById('targetCategory').value;
+        const jsonFiles = document.getElementById('jsonIn').files;
+        const imgFiles = document.getElementById('imgIn').files;
+        const audioFiles = document.getElementById('audioIn').files;
+
+        // JSON 처리
+        if (jsonFiles.length > 0) {
+            let tempArr = [...allData[cat]];
+            for (let f of jsonFiles) {
+                const text = await f.text();
+                const parsed = JSON.parse(text);
+                if (Array.isArray(parsed)) tempArr.push(...parsed);
+                else tempArr.push(parsed);
+            }
+            // 중복 제거 및 정렬
+            const map = new Map();
+            tempArr.forEach(item => map.set(item.type_number, item));
+            allData[cat] = Array.from(map.values()).sort((a,b) => 
+                parseInt(a.type_number.split('_').pop()) - parseInt(b.type_number.split('_').pop())
+            );
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allData));
+        }
+
+        // 미디어 파일 처리
+        Array.from(imgFiles).forEach(f => {
+            const num = f.name.match(/\d+/);
+            if (num) mediaUrls.images[`${cat}_${num[0]}`] = URL.createObjectURL(f);
+        });
+        Array.from(audioFiles).forEach(f => {
+            const num = f.name.match(/\d+/);
+            if (num) mediaUrls.audios[`${cat}_${num[0]}`] = URL.createObjectURL(f);
+        });
+
+        alert("데이터가 업데이트되었습니다.");
+        document.getElementById('upload-zone').style.display = 'none';
+        renderContent();
+    }
+
+    // 3. 문제 렌더링
+    function renderContent() {
+        const container = document.getElementById('paper-container');
+        container.innerHTML = '';
+        const data = allData[currentCategory];
+
+        if (!data || data.length === 0) {
+            container.innerHTML = '<div class="paper-page"><h3 style="text-align:center; margin-top:100px;">데이터가 없습니다.</h3></div>';
+            return;
+        }
+
+        const pageEl = document.createElement('div');
+        pageEl.className = 'paper-page';
+        pageEl.innerHTML = `<div class="exam-header"><div>TOPIK II - ${currentCategory.toUpperCase()}</div><div>Page 1</div></div><div id="q-list"></div>`;
+        const qList = pageEl.querySelector('#q-list');
+
+        data.forEach(q => {
+            const qNum = q.type_number.split('_').pop();
+            const qItem = document.createElement('div');
+            qItem.className = 'question-item';
+            
+            const audio = mediaUrls.audios[`${currentCategory}_${qNum}`];
+            const img = mediaUrls.images[`${currentCategory}_${qNum}`];
+
+            qItem.innerHTML = `
+                ${audio ? `<div style="background:#eee; padding:10px; margin-bottom:10px;"><audio controls src="${audio}" style="width:100%;"></audio></div>` : ''}
+                <div style="margin-bottom:10px;"><strong>${qNum}. ${q.question}</strong></div>
+                <div class="lecture-box">
+                    ${img ? `<img src="${img}" class="lecture-img">` : ''}
+                    ${q.lecture ? `<div>${q.lecture.replace(/\n/g, '<br>')}</div>` : ''}
+                </div>
+                ${currentCategory === 'writing' ? 
+                    `<textarea class="writing-input" oninput="userAnswers['${currentCategory}_${qNum}']=this.value"></textarea>` :
+                    `<div class="options-list">${q.options.map((o, i) => `<div class="opt-item" onclick="sel('${qNum}', ${i+1}, this)">${i+1}. ${o}</div>`).join('')}</div>`
+                }
+                <div id="fb-${currentCategory}-${qNum}" class="feedback-box"></div>
+            `;
+            qList.appendChild(qItem);
+        });
+        container.appendChild(pageEl);
+        document.getElementById('gradeBtn').style.display = 'block';
+    }
+
+    window.sel = (qNum, val, el) => {
+        el.parentElement.querySelectorAll('.opt-item').forEach(s => s.classList.remove('selected'));
+        el.classList.add('selected');
+        userAnswers[`${currentCategory}_${qNum}`] = val.toString();
+    };
+
+    // 4. 채점 및 해설 출력
+    window.gradeAll = () => {
+        allData[currentCategory].forEach(q => {
+            const qNum = q.type_number.split('_').pop();
+            const fb = document.getElementById(`fb-${currentCategory}-${qNum}`);
+            fb.style.display = 'block';
+            
+            let html = "";
+            if (currentCategory === 'writing') {
+                html = `<b style="color:green;">[모범 답안]</b><br>${q.answer}`;
+            } else {
+                const isCorrect = q.answer.includes(userAnswers[`${currentCategory}_${qNum}`]);
+                html = isCorrect ? `<b style="color:blue;">✓ 정답입니다.</b>` : `<b style="color:red;">✗ 오답 (정답: ${q.answer[0]})</b>`;
+            }
+
+            if (q.comment) {
+                html += `<div class="comment-text">💡 <b>해설:</b><br>${q.comment.replace(/\n/g, '<br>')}</div>`;
+            }
+            fb.innerHTML = html;
+        });
+        alert("채점이 완료되었습니다.");
+    };
+</script>
+</body>
+</html>
